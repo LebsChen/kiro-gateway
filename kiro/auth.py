@@ -126,6 +126,7 @@ class KiroAuthManager:
         client_secret: Optional[str] = None,
         sqlite_db: Optional[str] = None,
         api_region: Optional[str] = None,
+        proxy_url: Optional[str] = None,
     ):
         """
         Initializes the authentication manager.
@@ -141,12 +142,16 @@ class KiroAuthManager:
                        Default location: ~/.local/share/kiro-cli/data.sqlite3
             api_region: Q API region override (optional, per-account)
                        If not specified, uses auto-detection or falls back to region
+            proxy_url: HTTP/SOCKS5 proxy URL for this account (optional)
+                       Example: "http://127.0.0.1:7890" or "socks5://127.0.0.1:1080"
+                       If not specified, uses global VPN_PROXY_URL or direct connection
         """
         self._refresh_token = refresh_token
         self._profile_arn = profile_arn
         self._region = region
         self._creds_file = creds_file
         self._sqlite_db = sqlite_db
+        self._proxy_url = proxy_url
         
         # AWS SSO OIDC specific fields
         self._client_id: Optional[str] = client_id
@@ -230,6 +235,39 @@ class KiroAuthManager:
             f"api_host={self._api_host}, "
             f"q_host={self._q_host}"
         )
+    
+    def _get_proxy_config(self) -> Optional[dict]:
+        """
+        Get proxy configuration for this account.
+        
+        Priority:
+        1. Account-specific proxy_url (self._proxy_url)
+        2. Global VPN_PROXY_URL from environment
+        3. None (direct connection)
+        
+        Returns:
+            Proxy configuration dict for httpx, or None for direct connection
+            Format: {"http://": "http://proxy:port", "https://": "http://proxy:port"}
+        """
+        proxy_url = self._proxy_url
+        
+        # Fallback to global proxy if account-specific proxy not set
+        if not proxy_url:
+            proxy_url = os.environ.get('HTTP_PROXY') or os.environ.get('HTTPS_PROXY')
+        
+        if not proxy_url:
+            return None
+        
+        # Normalize URL - add http:// if no scheme specified
+        if "://" not in proxy_url:
+            proxy_url = f"http://{proxy_url}"
+        
+        logger.debug(f"Using proxy: {proxy_url}")
+        
+        return {
+            "http://": proxy_url,
+            "https://": proxy_url,
+        }
     
     def _detect_auth_type(self) -> None:
         """
@@ -705,7 +743,10 @@ class KiroAuthManager:
             "User-Agent": f"KiroIDE-0.7.45-{self._fingerprint}",
         }
         
-        async with httpx.AsyncClient(timeout=30) as client:
+        # Configure proxy for this account
+        proxies = self._get_proxy_config()
+        
+        async with httpx.AsyncClient(timeout=30, proxies=proxies) as client:
             response = await client.post(self._refresh_url, json=payload, headers=headers)
             response.raise_for_status()
             data = response.json()
@@ -822,7 +863,10 @@ class KiroAuthManager:
         logger.debug(f"AWS SSO OIDC refresh request: url={url}, sso_region={sso_region}, "
                      f"api_region={self._region}, client_id={self._client_id[:8]}...")
         
-        async with httpx.AsyncClient(timeout=30) as client:
+        # Configure proxy for this account
+        proxies = self._get_proxy_config()
+        
+        async with httpx.AsyncClient(timeout=30, proxies=proxies) as client:
             response = await client.post(url, json=payload, headers=headers)
             
             # Log response details for debugging (especially on errors)

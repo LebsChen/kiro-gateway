@@ -469,26 +469,30 @@ class AccountManager:
             
             # Create KiroAuthManager based on type
             cred_type = creds_config.get("type")
+            proxy_url = creds_config.get("proxy_url")  # Get account-specific proxy
             if cred_type == "json":
                 auth_manager = KiroAuthManager(
                     creds_file=account_id,
                     profile_arn=creds_config.get("profile_arn"),
                     region=creds_config.get("region", "us-east-1"),
-                    api_region=creds_config.get("api_region")
+                    api_region=creds_config.get("api_region"),
+                    proxy_url=proxy_url
                 )
             elif cred_type == "sqlite":
                 auth_manager = KiroAuthManager(
                     sqlite_db=account_id,
                     profile_arn=creds_config.get("profile_arn"),
                     region=creds_config.get("region", "us-east-1"),
-                    api_region=creds_config.get("api_region")
+                    api_region=creds_config.get("api_region"),
+                    proxy_url=proxy_url
                 )
             elif cred_type == "refresh_token":
                 auth_manager = KiroAuthManager(
                     refresh_token=creds_config.get("refresh_token"),
                     profile_arn=creds_config.get("profile_arn"),
                     region=creds_config.get("region", "us-east-1"),
-                    api_region=creds_config.get("api_region")
+                    api_region=creds_config.get("api_region"),
+                    proxy_url=proxy_url
                 )
             else:
                 logger.error(f"Unknown credential type: {cred_type}")

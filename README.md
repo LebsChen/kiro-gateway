@@ -317,6 +317,29 @@ ACCOUNT_SYSTEM=true
 ]
 ```
 
+**Per-account proxy (一号一代理):**
+```json
+[
+  {
+    "type": "json",
+    "path": "~/.aws/sso/cache/account1.json",
+    "proxy_url": "http://127.0.0.1:7890"
+  },
+  {
+    "type": "json",
+    "path": "~/.aws/sso/cache/account2.json",
+    "proxy_url": "socks5://127.0.0.1:1080"
+  },
+  {
+    "type": "json",
+    "path": "~/.aws/sso/cache/account3.json"
+    // No proxy_url = uses global VPN_PROXY_URL or direct connection
+  }
+]
+```
+
+> 💡 **Per-account proxy support:** Each account can have its own `proxy_url` setting. This is useful when you need different proxy IPs for different accounts to avoid rate limiting or regional restrictions.
+
 **Folder with files:**
 ```json
 [
